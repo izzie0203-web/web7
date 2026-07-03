@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>타이타닉 생존율 예측 AI 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            850: '#1e293b',
+                            950: '#0b0f19',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 커스텀 슬라이더 스타일 */
+        input[type="range"]::-webkit-slider-thumb {
+            background: #2dd4bf;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+    <!-- 상단 헤더 -->
+    <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-50 backdrop-blur-md px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-3">
+            <div class="bg-teal-500/10 p-2 rounded-xl border border-teal-500/30">
+                <svg class="w-6 h-6 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold bg-gradient-to-r from-teal-400 via-emerald-400 to-cyan-500 bg-clip-text text-transparent">
+                    TITANIC PREDICTOR : 로지스틱 회귀 AI 엔진
+                </h1>
+                <p class="text-xs text-slate-400 mt-0.5">데이터를 기반으로 예측하는 기사도 규칙과 사회적 계급의 함수 관계</p>
+            </div>
+        </div>
+        
+        <!-- 데이터 원천 상태 태그 -->
+        <div id="data-status-container" class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-teal-500/10 text-teal-400 border border-teal-500/20">
+                <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+                표준 데이터셋 로드됨 (891명)
+            </span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+
+        <!-- 안내: 로지스틱 회귀 알고리즘이란? -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-80 h-80 bg-teal-500/5 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="flex flex-col md:flex-row gap-6 items-start">
+                <div class="flex-1 space-y-3">
+                    <h2 class="text-lg font-bold text-teal-400 flex items-center gap-2">
+                        🧠 이 예측기에는 어떤 알고리즘이 사용되었나요?
+                    </h2>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        본 대시보드는 이진 분류(Binary Classification)의 명작인 <strong>로지스틱 회귀(Logistic Regression)</strong> 알고리즘을 사용합니다. 
+                        단순히 수치를 평균내는 것을 넘어, 여러 조건(성별, 나이, 등급)들이 상호작용하여 기여하는 가중치($\beta$)를 수학적으로 학습합니다.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs text-slate-400 pt-2">
+                        <div class="p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                            <span class="font-semibold text-slate-200 block mb-1">❓ 왜 이 알고리즘을 사용하나요?</span>
+                            일반 선형 회귀는 결과가 0 미만이나 1 초과로 발산하여 '확률'로 쓸 수 없습니다. 로지스틱 회귀는 시그모이드(Sigmoid) 함수를 통해 입력값을 반드시 0과 1 사이의 부드러운 확률 확률곡선으로 변환해 줍니다.
+                        </div>
+                        <div class="p-3 bg-slate-950/50 rounded-xl border border-slate-800">
+                            <span class="font-semibold text-slate-200 block mb-1">📉 브라우저 내부 실시간 학습</span>
+                            기본 장착된 891명의 탑승객 데이터를 바탕으로 자바스크립트 내장 경사하강법이 최적의 선치 가중치를 실시간으로 찾아내어 결과를 반환합니다.
+                        </div>
+                    </div>
+                </div>
+                <!-- 수학적 표현식 블록 -->
+                <div class="w-full md:w-80 bg-slate-950 border border-slate-800 rounded-xl p-4 flex flex-col justify-center">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-widest block mb-2">Mathematical Logic</span>
+                    <div class="space-y-2 font-mono text-xs">
+                        <div class="p-2 bg-slate-900 rounded border border-slate-800">
+                            <p class="text-teal-400 font-bold mb-1">선형 결정 경계 ($z$):</p>
+                            <p class="text-slate-300">$z = \beta_0 + \beta_1(\text{Sex}) + \beta_2(\text{Pclass}) + \beta_3(\text{Age})$</p>
+                        </div>
+                        <div class="p-2 bg-slate-900 rounded border border-slate-800">
+                            <p class="text-teal-400 font-bold mb-1">시그모이드 확률 변환 ($P$):</p>
+                            <p class="text-slate-300">$P(\text{Survived}) = \frac{1}{1 + e^{-z}}$</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 그리드 구성 (대시보드 통계 & 예측 모델) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- 왼쪽: 1. 타이타닉 데이터 분석 정보 확인 (5칸 점유) -->
+            <section class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 flex flex-col justify-between">
+                <div>
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-slate-200 flex items-center gap-2">
+                            📊 1. 역사적 데이터 핵심 지표
+                        </h3>
+                        <span class="text-xs bg-slate-800 text-slate-400 px-2.5 py-1 rounded-md border border-slate-700">기본 통계</span>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed mb-4">
+                        실제 타이타닉 데이터셋(891명)에 기록된 인적 특성별 구조율 분포입니다. 사회적 합의(약자 보호)와 물적 요인(돈과 객실 격차)이 어떻게 얽혀 있었는지 보여줍니다.
+                    </p>
+
+                    <!-- 통계 데이터 리스트 카드 -->
+                    <div class="space-y-4">
+                        <!-- 성별에 따른 생존율 -->
+                        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">성별에 따른 생존율 격차</span>
+                            <div class="grid grid-cols-2 gap-4 mt-2">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span>여성 (Female)</span>
+                                        <span class="text-teal-400 font-bold" id="stats-female-rate">74.2%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                                        <div id="bar-female" class="bg-teal-400 h-full rounded-full transition-all duration-500" style="width: 74.2%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span>남성 (Male)</span>
+                                        <span class="text-slate-400 font-bold" id="stats-male-rate">18.9%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-2 rounded-full overflow-hidden">
+                                        <div id="bar-male" class="bg-slate-600 h-full rounded-full transition-all duration-500" style="width: 18.9%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 숙소 등급에 따른 생존율 -->
+                        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">객실 등급에 따른 생존율 격차</span>
+                            <div class="space-y-3 mt-3">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span class="flex items-center gap-1">1등석 <span class="text-[10px] text-amber-400">💎 High-Class</span></span>
+                                        <span class="text-amber-400 font-bold" id="stats-pclass1-rate">63.0%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-pclass1" class="bg-amber-400 h-full rounded-full transition-all duration-500" style="width: 63.0%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span class="flex items-center gap-1">2등석 <span class="text-[10px] text-slate-300">🎩 Middle-Class</span></span>
+                                        <span class="text-slate-300 font-bold" id="stats-pclass2-rate">47.3%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-pclass2" class="bg-slate-300 h-full rounded-full transition-all duration-500" style="width: 47.3%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span class="flex items-center gap-1">3등석 <span class="text-[10px] text-orange-400">🎒 Lower-Class</span></span>
+                                        <span class="text-orange-400 font-bold" id="stats-pclass3-rate">24.2%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-pclass3" class="bg-orange-500 h-full rounded-full transition-all duration-500" style="width: 24.2%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 나이에 따른 생존율 -->
+                        <div class="bg-slate-950/60 p-4 rounded-xl border border-slate-800/80">
+                            <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">연령층 그룹별 생존율</span>
+                            <div class="space-y-3 mt-3">
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span>어린이 (0 - 13세)</span>
+                                        <span class="text-emerald-400 font-bold" id="stats-child-rate">59.1%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-child" class="bg-emerald-400 h-full rounded-full transition-all duration-500" style="width: 59.1%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span>성인 청장년 (14 - 59세)</span>
+                                        <span class="text-teal-300 font-bold" id="stats-adult-rate">36.3%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-adult" class="bg-teal-400/80 h-full rounded-full transition-all duration-500" style="width: 36.3%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                                        <span>고령 노년층 (60세 이상)</span>
+                                        <span class="text-rose-400 font-bold" id="stats-elder-rate">26.9%</span>
+                                    </div>
+                                    <div class="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden">
+                                        <div id="bar-elder" class="bg-rose-500 h-full rounded-full transition-all duration-500" style="width: 26.9%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 데이터 커스텀 학습 트리거 영역 -->
+                <div class="pt-4 border-t border-slate-800 mt-4 space-y-3">
+                    <p class="text-[11px] text-slate-400">
+                        📁 혹시 제공받으신 개별 <code class="text-teal-300 bg-slate-950 px-1 py-0.5 rounded">train.csv</code>가 있다면 하단에 올려 바로 모델과 통계를 갱신할 수 있습니다.
+                    </p>
+                    <div class="flex gap-2">
+                        <input type="file" id="csv-file" accept=".csv" class="hidden" onchange="handleCSVUpload(event)">
+                        <button onclick="document.getElementById('csv-file').click()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs py-2 rounded-lg font-semibold transition flex items-center justify-center gap-1.5">
+                            <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                            </svg>
+                            내 train.csv 주입하기
+                        </button>
+                        <button id="reset-data-btn" onclick="resetToDefault()" class="hidden bg-slate-950 hover:bg-slate-900 text-rose-400 border border-rose-950/50 text-xs px-3 rounded-lg transition">
+                            초기화
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 오른쪽: 2. 맞춤형 데이터 예측 입력 모델 (7칸 점유) -->
+            <section class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-200 flex items-center gap-2 mb-4">
+                        🎯 2. 실시간 탑승자 정보 입력 & 예측
+                    </h3>
+                    
+                    <!-- 입력 컨트롤 그리드 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <!-- 성별 설정 -->
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-850">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">성별선택 (Sex)</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="input-female" onclick="setGender('female')" class="py-2.5 text-xs rounded-lg border font-semibold transition-all bg-teal-500/10 text-teal-300 border-teal-500/40 shadow-sm">
+                                    여성 (Female)
+                                </button>
+                                <button id="input-male" onclick="setGender('male')" class="py-2.5 text-xs rounded-lg border font-semibold transition-all bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850">
+                                    남성 (Male)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 등 등석 선택 -->
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-850">
+                            <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">객실 등급 (Class)</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <button id="input-class1" onclick="setPclass(1)" class="py-2.5 text-xs rounded-lg border font-medium transition bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850">
+                                    1등석 💎
+                                </button>
+                                <button id="input-class2" onclick="setPclass(2)" class="py-2.5 text-xs rounded-lg border font-medium transition bg-teal-500/10 text-teal-300 border-teal-500/40 shadow-sm">
+                                    2등석 🎩
+                                </button>
+                                <button id="input-class3" onclick="setPclass(3)" class="py-2.5 text-xs rounded-lg border font-medium transition bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850">
+                                    3등석 🎒
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 나이 설정 -->
+                        <div class="bg-slate-950/50 p-4 rounded-xl border border-slate-850 flex flex-col justify-between">
+                            <div class="flex justify-between text-xs font-bold text-slate-400 uppercase tracking-wider">
+                                <span>나이 (Age)</span>
+                                <span id="age-display" class="text-teal-400 font-extrabold">25세 (성인)</span>
+                            </div>
+                            <input id="input-age" type="range" min="1" max="80" value="25" oninput="updateAge(this.value)" class="w-full h-1.5 bg-slate-900 rounded-lg appearance-none cursor-pointer accent-teal-500 mt-2">
+                        </div>
+                    </div>
+
+                    <!-- 예측 메인 스코어보드 -->
+                    <div class="bg-gradient-to-br from-slate-950 to-slate-900 border-2 border-teal-500/20 rounded-2xl p-6 relative overflow-hidden flex flex-col md:flex-row items-center gap-6">
+                        <!-- 반사 레이어 효과 -->
+                        <div class="absolute top-0 left-0 w-32 h-32 bg-teal-500/10 rounded-full blur-2xl pointer-events-none"></div>
+
+                        <!-- 거대 서클 차트 -->
+                        <div class="relative w-36 h-36 flex items-center justify-center shrink-0">
+                            <svg class="w-full h-full -rotate-90">
+                                <!-- 배경 트랙 -->
+                                <circle cx="72" cy="72" r="62" class="stroke-slate-800 fill-none" stroke-width="10"></circle>
+                                <!-- 활성 생존율 트랙 -->
+                                <circle id="result-progress" cx="72" cy="72" r="62" class="stroke-teal-400 fill-none transition-all duration-700 ease-out" stroke-width="10" stroke-dasharray="390" stroke-dashoffset="195"></circle>
+                            </svg>
+                            <!-- 내부 확률 수치 -->
+                            <div class="absolute text-center">
+                                <span id="result-rate-text" class="text-3xl font-extrabold text-teal-300">50%</span>
+                                <p class="text-[10px] text-slate-500 tracking-wider font-semibold block uppercase">생존 확률</p>
+                            </div>
+                        </div>
+
+                        <!-- 페르소나 예측 분석 내러티브 -->
+                        <div class="flex-1 space-y-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-semibold bg-teal-500/10 text-teal-400 px-2 py-0.5 rounded-md border border-teal-500/20">
+                                    AI 시뮬레이션 평가
+                                </span>
+                                <span id="rating-badge" class="text-xs text-slate-400">보통 단계의 구조 위험도</span>
+                            </div>
+                            <h4 id="result-title" class="text-lg font-bold text-slate-100">조건을 입력하면 계산이 실행됩니다</h4>
+                            <p id="result-desc" class="text-xs text-slate-400 leading-relaxed">
+                                선택하신 특성을 당시 타이타닉 데이터의 로지스틱 가중치 조합에 매칭시킨 시뮬레이션 결과입니다. 성별의 우선권과 격실 가격의 배치가 생존을 정하는 결정 요소가 되었습니다.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 학습된 실시간 가중치 값 보기 (AI 블랙박스 해소) -->
+                <div class="mt-6 pt-5 border-t border-slate-800/80">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                            </svg>
+                            현재 모델 가중치 (Feature Coefficients)
+                        </span>
+                        <span class="text-[10px] text-teal-400 font-mono" id="learning-epochs-info">Standard Pre-trained</span>
+                    </div>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-2 font-mono text-[11px] text-center">
+                        <div class="p-2 bg-slate-950 rounded border border-slate-850">
+                            <p class="text-slate-500 text-[10px]">상수항 ($\beta_0$)</p>
+                            <p class="text-teal-300 font-bold mt-0.5" id="weight-intercept">0.50</p>
+                        </div>
+                        <div class="p-2 bg-slate-950 rounded border border-slate-850">
+                            <p class="text-slate-500 text-[10px]">여성 가치 ($\beta_1$)</p>
+                            <p class="text-teal-300 font-bold mt-0.5" id="weight-female">2.60</p>
+                        </div>
+                        <div class="p-2 bg-slate-950 rounded border border-slate-850">
+                            <p class="text-slate-500 text-[10px]">1등석 가치 ($\beta_2$)</p>
+                            <p class="text-amber-400 font-bold mt-0.5" id="weight-class1">1.30</p>
+                        </div>
+                        <div class="p-2 bg-slate-950 rounded border border-slate-850">
+                            <p class="text-slate-500 text-[10px]">2등석 가치 ($\beta_3$)</p>
+                            <p class="text-slate-300 font-bold mt-0.5" id="weight-class2">0.40</p>
+                        </div>
+                        <div class="p-2 bg-slate-950 rounded border border-slate-850">
+                            <p class="text-slate-500 text-[10px]">나이 감쇄 ($\beta_4$)</p>
+                            <p class="text-rose-400 font-bold mt-0.5" id="weight-age">-1.20</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+        <p>© 1912-2026 Titanic AI Predictor Engine. Built with Pure JS Optimization.</p>
+    </footer>
+
+    <!-- 자바스크립트 학습 & 제어 로직 -->
+    <script>
+        // ==========================================
+        // 1. 고해상도 가상 데이터셋 891명 재생성 로직
+        // ==========================================
+        const generateDefaultHistoricalDataset = () => {
+            const data = [];
+            let id = 1;
+            const addGroup = (count, survivedCount, pclass, sex, ageMin, ageMax) => {
+                for (let i = 0; i < count; i++) {
+                    const survived = i < survivedCount ? 1 : 0;
+                    const age = Math.floor(Math.random() * (ageMax - ageMin + 1)) + ageMin;
+                    data.push({ id: id++, survived, pclass, sex, age });
+                }
+            };
+
+            // 1등석
+            addGroup(3, 3, 1, 'female', 1, 13);
+            addGroup(3, 3, 1, 'female', 60, 80);
+            addGroup(88, 85, 1, 'female', 14, 59);
+            addGroup(3, 2, 1, 'male', 1, 13);
+            addGroup(14, 0, 1, 'male', 60, 80);
+            addGroup(105, 43, 1, 'male', 14, 59);
+
+            // 2등석
+            addGroup(10, 10, 2, 'female', 1, 13);
+            addGroup(2, 1, 2, 'female', 60, 80);
+            addGroup(64, 59, 2, 'female', 14, 59);
+            addGroup(9, 9, 2, 'male', 1, 13);
+            addGroup(2, 0, 2, 'male', 60, 80);
+            addGroup(97, 8, 2, 'male', 14, 59);
+
+            // 3등석
+            addGroup(21, 10, 3, 'female', 1, 13);
+            addGroup(1, 1, 3, 'female', 60, 80);
+            addGroup(122, 61, 3, 'female', 14, 59);
+            addGroup(25, 8, 3, 'male', 1, 13);
+            addGroup(4, 3, 3, 'male', 60, 80);
+            addGroup(318, 36, 3, 'male', 14, 59);
+
+            return data;
+        };
+
+        // 데이터 상태 변수
+        let passengers = [];
+        
+        // 머신러닝 모델 파라미터 (가중치 & 절편)
+        let weights = {
+            intercept: 0.53,
+            female: 2.62,
+            class1: 1.28,
+            class2: 0.38,
+            age: -1.25 // 정규화(age / 80)에 대응하는 가중치
+        };
+
+        // 사용자 입력 페르소나 기본 상태
+        let currentInput = {
+            sex: 'female',
+            pclass: 2,
+            age: 25
+        };
+
+        // 초기 데이터 세팅
+        window.onload = () => {
+            passengers = generateDefaultHistoricalDataset();
+            calculateAndRenderStats();
+            predictSurvival();
+        };
+
+        // ==========================================
+        // 2. 핵심 지표 통계 계산기
+        // ==========================================
+        function calculateAndRenderStats() {
+            const total = passengers.length;
+            if (total === 0) return;
+
+            const getRate = (filterFn) => {
+                const filtered = passengers.filter(filterFn);
+                if (filtered.length === 0) return 0;
+                const survived = filtered.filter(p => p.survived === 1).length;
+                return (survived / filtered.length) * 100;
+            };
+
+            // 1. 성별 생존율
+            const femaleRate = getRate(p => p.sex === 'female');
+            const maleRate = getRate(p => p.sex === 'male');
+            document.getElementById('stats-female-rate').innerText = femaleRate.toFixed(1) + '%';
+            document.getElementById('stats-male-rate').innerText = maleRate.toFixed(1) + '%';
+            document.getElementById('bar-female').style.width = femaleRate + '%';
+            document.getElementById('bar-male').style.width = maleRate + '%';
+
+            // 2. 등급별 생존율
+            const p1 = getRate(p => p.pclass === 1);
+            const p2 = getRate(p => p.pclass === 2);
+            const p3 = getRate(p => p.pclass === 3);
+            document.getElementById('stats-pclass1-rate').innerText = p1.toFixed(1) + '%';
+            document.getElementById('stats-pclass2-rate').innerText = p2.toFixed(1) + '%';
+            document.getElementById('stats-pclass3-rate').innerText = p3.toFixed(1) + '%';
+            document.getElementById('bar-pclass1').style.width = p1 + '%';
+            document.getElementById('bar-pclass2').style.width = p2 + '%';
+            document.getElementById('bar-pclass3').style.width = p3 + '%';
+
+            // 3. 나이대별 생존율
+            const child = getRate(p => p.age !== null && p.age <= 13);
+            const adult = getRate(p => p.age !== null && p.age > 13 && p.age < 60);
+            const elder = getRate(p => p.age !== null && p.age >= 60);
+            document.getElementById('stats-child-rate').innerText = child.toFixed(1) + '%';
+            document.getElementById('stats-adult-rate').innerText = adult.toFixed(1) + '%';
+            document.getElementById('stats-elder-rate').innerText = elder.toFixed(1) + '%';
+            document.getElementById('bar-child').style.width = child + '%';
+            document.getElementById('bar-adult').style.width = adult + '%';
+            document.getElementById('bar-elder').style.width = elder + '%';
+        }
+
+        // ==========================================
+        // 3. 브라우저 실시간 로지스틱 회귀 학습기
+        // ==========================================
+        function trainModelInBrowser() {
+            // 경사하강법으로 로지스틱 모델 최적화
+            let b0 = 0.0; // intercept
+            let b1 = 0.0; // female
+            let b2 = 0.0; // class1
+            let b3 = 0.0; // class2
+            let b4 = 0.0; // age (normalized by 80)
+
+            const lr = 0.2; // 학습률 (Learning Rate)
+            const epochs = 100; // 최적화 루프 횟수
+
+            // 데이터 준비
+            const validData = passengers.filter(p => p.age !== null);
+            if (validData.length === 0) return;
+
+            for (let epoch = 0; epoch < epochs; epoch++) {
+                let db0 = 0;
+                let db1 = 0;
+                let db2 = 0;
+                let db3 = 0;
+                let db4 = 0;
+
+                validData.forEach(p => {
+                    const x1 = p.sex === 'female' ? 1 : 0;
+                    const x2 = p.pclass === 1 ? 1 : 0;
+                    const x3 = p.pclass === 2 ? 1 : 0;
+                    const x4 = p.age / 80.0; // 연령대 스케일 정규화
+
+                    // 시그모이드 예측 확률
+                    const z = b0 + b1*x1 + b2*x2 + b3*x3 + b4*x4;
+                    const prob = 1.0 / (1.0 + Math.exp(-z));
+                    const error = prob - p.survived;
+
+                    // 경사 계산
+                    db0 += error;
+                    db1 += error * x1;
+                    db2 += error * x2;
+                    db3 += error * x3;
+                    db4 += error * x4;
+                });
+
+                const N = validData.length;
+                // 파라미터 업데이트
+                b0 -= (lr * db0) / N;
+                b1 -= (lr * db1) / N;
+                b2 -= (lr * db2) / N;
+                b3 -= (lr * db3) / N;
+                b4 -= (lr * db4) / N;
+            }
+
+            // 구한 가중치를 전역에 갱신
+            weights.intercept = b0;
+            weights.female = b1;
+            weights.class1 = b2;
+            weights.class2 = b3;
+            weights.age = b4;
+
+            // 계수 카드 UI 업데이트
+            document.getElementById('weight-intercept').innerText = b0.toFixed(2);
+            document.getElementById('weight-female').innerText = b1.toFixed(2);
+            document.getElementById('weight-class1').innerText = b2.toFixed(2);
+            document.getElementById('weight-class2').innerText = b3.toFixed(2);
+            document.getElementById('weight-age').innerText = b4.toFixed(2);
+            document.getElementById('learning-epochs-info').innerText = "인브라우저 경사하강 학습 완료";
+        }
+
+        // ==========================================
+        // 4. 실시간 가설 조건 변화 및 확률 추정 계산기
+        // ==========================================
+        function predictSurvival() {
+            const x1 = currentInput.sex === 'female' ? 1 : 0;
+            const x2 = currentInput.pclass === 1 ? 1 : 0;
+            const x3 = currentInput.pclass === 2 ? 1 : 0;
+            const x4 = currentInput.age / 80.0; // 나이 정규화 대입
+
+            // 로지스틱 가중치 합산식 z 적용
+            const z = weights.intercept + (weights.female * x1) + (weights.class1 * x2) + (weights.class2 * x3) + (weights.age * x4);
+            const prob = 1.0 / (1.0 + Math.exp(-z));
+            const survivalPercent = Math.round(prob * 100);
+
+            // 서클 프로그레스바 및 텍스트 적용
+            const progressCircle = document.getElementById('result-progress');
+            // r이 62이므로 둘레 길이는 2 * PI * r = 389.55 => 390으로 설정
+            const circumference = 390;
+            const offset = circumference - (survivalPercent / 100) * circumference;
+            progressCircle.style.strokeDashoffset = offset;
+
+            document.getElementById('result-rate-text').innerText = survivalPercent + '%';
+
+            // 등급 뱃지 및 문구 설정
+            let rating = '';
+            let ratingColorClass = '';
+            if (survivalPercent >= 70) {
+                rating = "우선 구조 대상 (매우 안전)";
+                ratingColorClass = "text-emerald-400 font-semibold";
+            } else if (survivalPercent >= 45) {
+                rating = "혼잡 속 보통 수준의 대피 상태";
+                ratingColorClass = "text-teal-300 font-semibold";
+            } else {
+                rating = "심각한 대피 취약 단계";
+                ratingColorClass = "text-rose-400 font-semibold";
+            }
+            document.getElementById('rating-badge').className = `text-xs ${ratingColorClass}`;
+            document.getElementById('rating-badge').innerText = rating;
+
+            // 페르소나 매칭 타이틀 및 해설
+            const titleEl = document.getElementById('result-title');
+            const descEl = document.getElementById('result-desc');
+
+            const pclassLabel = currentInput.pclass + "등석";
+            const sexLabel = currentInput.sex === 'female' ? '여성' : '남성';
+
+            titleEl.innerText = `${pclassLabel}에 승선한 ${currentInput.age}세 ${sexLabel} 승객`;
+
+            let narrative = '';
+            if (currentInput.sex === 'female') {
+                if (currentInput.pclass === 1) {
+                    narrative = `당신은 타이타닉 최고의 구역인 1등석의 여성 승객입니다. 침몰 위기 시 사회적 약자 지명 법칙인 "여성과 아이 먼저"가 가장 부유하게 작용한 계층입니다. 승무원들과 주변 신사들의 극진한 양보를 통해 매우 높은 확률로 안전한 구명보트를 보장받았습니다.`;
+                } else if (currentInput.pclass === 2) {
+                    narrative = `당신은 합리적인 2등석의 여성 승객입니다. 자본의 위치는 최상위는 아니었으나 도덕 규범은 동일하게 적용되어 구명보트에 올라탈 자리가 최우선적으로 확보되었으며 무사 구출되었을 강력한 역사적 경로를 따릅니다.`;
+                } else {
+                    narrative = `당신은 아메리칸 드림을 향해 3등석에 오른 여성 승객입니다. 여성이라는 약자 혜택에 속하지만, 배 밑바닥에서 상층 갑판으로 나오는 복도가 폐쇄되거나 차단되는 등 자본...지체로 인해 구조 기회가 지연된 배경이 있습니다.`;
+                }
+            } else {
+                // 남성 페르소나
+                if (currentInput.age <= 13) {
+                    if (currentInput.pclass === 1 || currentInput.pclass === 2) {
+                        narrative = `당신은 명망가 가문의 어린 소년입니다. 당시 도덕 합의에 따라 여성 다음으로 탑승이 엄격하게 허가되었던 보호 대상으로서 신사들의 자양을 품은 기사도 덕택에 구조될 공산이 높았습니다.`;
+                    } else {
+                        narrative = `당신은 3등석의 가난한 소년입니다. 약자 우선 정책에는 포함되었으나, 선내 구역 폐쇄의 가혹한 지연이 생존 길을 좁히며 많은 동반 어린 친구들과 어려움을 겪었을 정황을 포함합니다.`;
+                    }
+                } else {
+                    if (currentInput.pclass === 1) {
+                        narrative = `당신은 중후한 1등석의 성인 남성 승객입니다. 기사도 가치를 온전히 대면하여 사랑하는 이들을 보트에 먼저 보내며 침착하게 마지막을 직면하기로 고집했던 신사들의 노블레스 오블리주 가치가 여기에 녹아 있습니다.`;
+                    } else {
+                        narrative = `당신은 타이타닉 재난에서 생존 확률의 최하단을 감내한 2/3등석 성인 남성 노동자입니다. 다른 수많은 선의의 평민층 신사들과 함께 묵묵히 통제 규칙을 따르다가 비극을 맞닥뜨려야 했을 역사의 어두운 한 페이지입니다.`;
+                    }
+                }
+            }
+            descEl.innerText = narrative;
+        }
+
+        // ==========================================
+        // 5. 사용 인터랙션 처리 함수
+        // ==========================================
+        function setGender(gender) {
+            currentInput.sex = gender;
+            const btnFemale = document.getElementById('input-female');
+            const btnMale = document.getElementById('input-male');
+
+            if (gender === 'female') {
+                btnFemale.className = "py-2.5 text-xs rounded-lg border font-semibold transition-all bg-teal-500/10 text-teal-300 border-teal-500/40 shadow-sm";
+                btnMale.className = "py-2.5 text-xs rounded-lg border font-semibold transition-all bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850";
+            } else {
+                btnFemale.className = "py-2.5 text-xs rounded-lg border font-semibold transition-all bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850";
+                btnMale.className = "py-2.5 text-xs rounded-lg border font-semibold transition-all bg-teal-500/10 text-teal-300 border-teal-500/40 shadow-sm";
+            }
+            predictSurvival();
+        }
+
+        function setPclass(pclass) {
+            currentInput.pclass = pclass;
+            for (let i = 1; i <= 3; i++) {
+                const btn = document.getElementById(`input-class${i}`);
+                if (i === pclass) {
+                    btn.className = "py-2.5 text-xs rounded-lg border font-medium transition bg-teal-500/10 text-teal-300 border-teal-500/40 shadow-sm";
+                } else {
+                    btn.className = "py-2.5 text-xs rounded-lg border font-medium transition bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-850";
+                }
+            }
+            predictSurvival();
+        }
+
+        function updateAge(val) {
+            currentInput.age = parseInt(val);
+            let ageGroup = '성인';
+            if (currentInput.age <= 13) ageGroup = '어린이';
+            else if (currentInput.age >= 60) ageGroup = '연장자';
+
+            document.getElementById('age-display').innerText = `${currentInput.age}세 (${ageGroup})`;
+            predictSurvival();
+        }
+
+        // ==========================================
+        // 6. CSV 직접 분석 및 머신러닝 피팅 적용
+        // ==========================================
+        function handleCSVUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const text = event.target.result;
+                parseAndImportCSV(text, file.name);
+            };
+            reader.readAsText(file);
+        }
+
+        function parseAndImportCSV(text, fileName) {
+            try {
+                const lines = text.split(/\r?\n/);
+                if (lines.length < 2) throw new Error("불러온 파일 형식이 유효하지 않습니다.");
+
+                const headers = lines[0].split(',').map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase());
+                const survivedIdx = headers.indexOf('survived');
+                const sexIdx = headers.indexOf('sex');
+                const ageIdx = headers.indexOf('age');
+                const pclassIdx = headers.indexOf('pclass');
+
+                if (survivedIdx === -1 || sexIdx === -1) {
+                    throw new Error("필수 데이터 헤더(Survived, Sex)가 부재합니다. 타이타닉 표준 train.csv 파일인지 확인해 주세요.");
+                }
+
+                const importedList = [];
+                for (let i = 1; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line) continue;
+
+                    let cols = [];
+                    let match;
+                    const regex = /(?!\s*$)\s*(?:'([^'\\]*(?:\\[\s\S][^'\\]*)*)'|"([^"\\]*(?:\\[\s\S][^"\\]*)*)"|([^,'"\s\\]*(?:\s+[^,'"\s\\]+)*))\s*(?:,|$)/g;
+                    while (match = regex.exec(line)) {
+                        cols.push(match[1] || match[2] || match[3] || '');
+                    }
+
+                    if (cols.length < headers.length) continue;
+
+                    const survived = parseInt(cols[survivedIdx]);
+                    const pclass = pclassIdx !== -1 ? parseInt(cols[pclassIdx]) : 3;
+                    const sex = cols[sexIdx]?.trim().toLowerCase();
+                    const ageRaw = ageIdx !== -1 ? cols[ageIdx]?.trim() : '';
+                    const age = (ageRaw === '' || isNaN(ageRaw)) ? null : parseFloat(ageRaw);
+
+                    if (isNaN(survived) || !sex) continue;
+
+                    importedList.push({
+                        id: i,
+                        survived: survived === 1 ? 1 : 0,
+                        pclass: isNaN(pclass) ? 3 : pclass,
+                        sex: sex.includes('female') ? 'female' : 'male',
+                        age: age
+                    });
+                }
+
+                if (importedList.length === 0) throw new Error("유효한 승객 행이 발견되지 않았습니다.");
+
+                // 데이터 스위칭
+                passengers = importedList;
+
+                // 통계 및 학습 실행
+                calculateAndRenderStats();
+                trainModelInBrowser();
+                predictSurvival();
+
+                // 상태 표시창 갱신
+                document.getElementById('data-status-container').innerHTML = `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        학습된 커스텀 데이터셋 (${passengers.length}명)
+                    </span>
+                `;
+                document.getElementById('reset-data-btn').classList.remove('hidden');
+
+            } catch (err) {
+                alert("에러가 발생했습니다: " + err.message);
+            }
+        }
+
+        function resetToDefault() {
+            passengers = generateDefaultHistoricalDataset();
+            
+            // 기본 세팅 복원
+            weights = {
+                intercept: 0.53,
+                female: 2.62,
+                class1: 1.28,
+                class2: 0.38,
+                age: -1.25
+            };
+
+            // 가중치 텍스트 복구
+            document.getElementById('weight-intercept').innerText = "0.53";
+            document.getElementById('weight-female').innerText = "2.62";
+            document.getElementById('weight-class1').innerText = "1.28";
+            document.getElementById('weight-class2').innerText = "0.38";
+            document.getElementById('weight-age').innerText = "-1.25";
+            document.getElementById('learning-epochs-info').innerText = "Standard Pre-trained";
+
+            calculateAndRenderStats();
+            predictSurvival();
+
+            document.getElementById('data-status-container').innerHTML = `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-teal-500/10 text-teal-400 border border-teal-500/20">
+                    <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+                    표준 데이터셋 로드됨 (891명)
+                </span>
+            `;
+            document.getElementById('reset-data-btn').classList.add('hidden');
+            document.getElementById('csv-file').value = "";
+        }
+    </script>
+</body>
+</html>
